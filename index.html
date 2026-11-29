@@ -3564,7 +3564,7 @@
             <div class="card">
                 <div class="card-header-row">
                     <h2 style="margin: 0;">Bienvenido</h2>
-                    <button class="help-btn-inline" onclick="toggleHelpModal()" data-tooltip-help="Pasos para quien no tenga ni idea de cómo funciona esto">
+                    <button class="help-btn-inline" onclick="abrirVideoAyuda()" data-tooltip-help="Vídeo: cómo se usa Teletrabajo">
                         <div class="icon">?</div>
                         <div class="label">Ayuda</div>
                     </button>
@@ -11958,7 +11958,7 @@ ${textoActaLimpio}`;
 <script>
 // ===== Novedades (salen una sola vez en cada dispositivo) =====
 (function(){
-  var ID='2026-11-25d', K='novedades-teletrabajo', ITEMS=["🔒 <b>Contraseña propia (opcional)</b>: al entrar puedes marcar «Ponerme o cambiar mi contraseña» para no entrar solo con el IdEA."]; var _ITEMS_ANT=["🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
+  var ID='2026-11-29a', K='novedades-teletrabajo', ITEMS=["🎬 <b>Vídeo de ayuda</b>: el botón rojo «Ayuda» abre ahora un vídeo que explica paso a paso cómo se usa Teletrabajo."]; var _ITEMS_ANT=["🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
   function ver(){ try{ if(localStorage.getItem(K)===ID) return; }catch(e){ return; }
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:99999;padding:18px;font-family:inherit';
@@ -11971,6 +11971,45 @@ ${textoActaLimpio}`;
     document.body.appendChild(d);
   }
   if (document.readyState==='complete') setTimeout(ver,800); else window.addEventListener('load',function(){ setTimeout(ver,800); });
+})();
+</script>
+<!-- ===== Vídeo de ayuda (botón rojo «Ayuda») ===== -->
+<style>
+#vaModal{position:fixed;inset:0;background:rgba(15,23,42,.7);display:none;align-items:center;justify-content:center;z-index:20000;padding:16px}
+#vaModal.abierto{display:flex}
+#vaCaja{background:#fff;border-radius:16px;width:100%;max-width:900px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden}
+#vaCab{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #eee}
+#vaCab h3{margin:0;font-size:18px;color:#1e3a5f}
+#vaCerrar{background:none;border:0;font-size:30px;line-height:1;cursor:pointer;color:#64748b}
+#vaVideo{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+#vaVideo iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#vaPie{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 16px;font-size:14px}
+#vaPie a,#vaPie button{color:#2563eb;background:none;border:0;cursor:pointer;font-size:14px;text-decoration:underline;padding:0}
+</style>
+<div id="vaModal" role="dialog" aria-modal="true" aria-label="Vídeo de ayuda">
+  <div id="vaCaja">
+    <div id="vaCab"><h3>🎬 Cómo se usa Teletrabajo</h3><button id="vaCerrar" type="button" aria-label="Cerrar" onclick="cerrarVideoAyuda()">×</button></div>
+    <div id="vaVideo"></div>
+    <div id="vaPie">
+      <button type="button" onclick="cerrarVideoAyuda();toggleHelpModal()">📖 Ver la guía escrita</button>
+      <a href="https://youtu.be/81H9a_dVqPs" target="_blank" rel="noopener">Abrir en YouTube ↗</a>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var ID_VIDEO='81H9a_dVqPs';
+  window.abrirVideoAyuda=function(){
+    var m=document.getElementById('vaModal');
+    document.getElementById('vaVideo').innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+ID_VIDEO+'?autoplay=1&rel=0" title="Cómo se usa Teletrabajo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>';
+    m.classList.add('abierto');
+  };
+  window.cerrarVideoAyuda=function(){
+    document.getElementById('vaModal').classList.remove('abierto');
+    document.getElementById('vaVideo').innerHTML='';
+  };
+  document.getElementById('vaModal').addEventListener('click',function(e){ if(e.target===this) cerrarVideoAyuda(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape' && document.getElementById('vaModal').classList.contains('abierto')) cerrarVideoAyuda(); });
 })();
 </script>
 <!-- ===== Lupa: buscar en todas las actas (las de la app y las importadas) ===== -->
