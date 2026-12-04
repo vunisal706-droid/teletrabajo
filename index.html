@@ -2837,7 +2837,7 @@
                 <input type="checkbox" id="ttRecordar" checked>
                 <span>Recordarme en este dispositivo</span>
             </label>
-            <label class="tt-check">
+            <label class="tt-check" id="ttLblCambiarClave" style="display:none">
                 <input type="checkbox" id="ttCambiarClave">
                 <span>Ponerme o cambiar mi contraseña al entrar</span>
             </label>
@@ -10153,6 +10153,12 @@ ${textoActaLimpio}`;
             setTimeout(() => document.getElementById('ttClave').focus(), 30);
         };
         try { if (localStorage.getItem('tt-tengo-clave') === '1') setTimeout(() => window.ttMostrarClave(), 0); } catch (e) {}
+        // «Ponerme o cambiar mi contraseña» solo para dirección (el resto entra con su IdEA)
+        { const sel = document.getElementById('ttNombre'), lbl = document.getElementById('ttLblCambiarClave');
+          const ver = () => { try { const p = (typeof ttPersonal !== 'undefined' ? ttPersonal : []).find(x => x.key === sel.value);
+              const es = !!p && ttNormIdea(p.idea) === ADMIN_IDEA; lbl.style.display = es ? '' : 'none';
+              if (!es) document.getElementById('ttCambiarClave').checked = false; } catch (e) {} };
+          if (sel && lbl) { sel.addEventListener('change', ver); setTimeout(ver, 800); } }
         { const c = document.getElementById('ttClave'); if (c) c.addEventListener('keydown', e => { if (e.key === 'Enter') window.ttEntrar(); }); }
         function ttPedirNuevaClave(user) {
             return new Promise(resolve => {
@@ -10669,13 +10675,24 @@ ${textoActaLimpio}`;
                 // Autenticación real contra Firebase
                 let cred;
                 try {
-                    const claveEscrita = (document.getElementById('ttClave').value || '');
-                    cred = await window.fbSignIn(window.auth, idea + TT_DOMINIO, claveEscrita || idea);
-                } catch (e) {
-                    if (document.getElementById('ttClave').value) {
-                        if (e.code === 'auth/too-many-requests') return ttError('Demasiados intentos fallidos. Espera unos minutos.');
-                        return ttError('La contraseña no es correcta. Si no te has puesto contraseña, deja ese campo vacío.');
+                    // Solo cuenta la contraseña propia si el campo está a la vista
+                    // (el navegador puede autorrellenar el campo oculto con otra cosa).
+                    const campoClave = document.getElementById('ttCampoClave');
+                    const claveVisible = !!campoClave && campoClave.style.display !== 'none';
+                    const claveEscrita = claveVisible ? (document.getElementById('ttClave').value || '') : '';
+                    if (claveEscrita) {
+                        try { cred = await window.fbSignIn(window.auth, idea + TT_DOMINIO, claveEscrita); }
+                        catch (eClave) {
+                            if (eClave.code === 'auth/network-request-failed') return ttError('Sin conexión. Comprueba tu red e inténtalo de nuevo.');
+                            if (eClave.code === 'auth/too-many-requests') return ttError('Demasiados intentos fallidos. Espera unos minutos.');
+                            // Si no es su contraseña propia, se prueba como siempre (solo con el IdEA)
+                            try { cred = await window.fbSignIn(window.auth, idea + TT_DOMINIO, idea); }
+                            catch (eIdea) { return ttError('La contraseña no es correcta. Si no te has puesto contraseña propia, borra ese campo y entra solo con tu IdEA.'); }
+                        }
+                    } else {
+                        cred = await window.fbSignIn(window.auth, idea + TT_DOMINIO, idea);
                     }
+                } catch (e) {
                     console.warn('Acceso rechazado:', e.code);
                     if (e.code === 'auth/network-request-failed') {
                         return ttError('Sin conexión. Comprueba tu red e inténtalo de nuevo.');
@@ -10691,6 +10708,7 @@ ${textoActaLimpio}`;
                         } catch (e2) {
                             console.warn('No se pudo crear la cuenta:', e2.code);
                             if (e2.code === 'auth/email-already-in-use') {
+                                window.ttMostrarClave();
                                 return ttError('No te deja entrar solo con el IdEA. Si te pusiste una contraseña propia, pulsa «🔒 Tengo contraseña propia» y escríbela. Si no, avisa a dirección.');
                             }
                             return ttError('No se pudo activar tu acceso. Avisa a dirección.' +
@@ -10746,7 +10764,7 @@ ${textoActaLimpio}`;
                     admin: ficha.admin === true,
                     ts: Date.now()
                 };
-                if (document.getElementById('ttCambiarClave').checked) {
+                if (idea === ADMIN_IDEA && document.getElementById('ttCambiarClave').checked) {
                     const ok = await ttPedirNuevaClave(cred.user);
                     if (ok) { try { localStorage.setItem('tt-tengo-clave', '1'); } catch (e) {} }
                 }
@@ -11958,7 +11976,7 @@ ${textoActaLimpio}`;
 <script>
 // ===== Novedades (salen una sola vez en cada dispositivo) =====
 (function(){
-  var ID='2026-11-29b', K='novedades-teletrabajo', ITEMS=["▶️ <b>Vídeo de ayuda</b>: el botón rojo «¿Cómo se usa?» abre un vídeo que explica paso a paso cómo funciona Teletrabajo."]; var _ITEMS_ANT=["🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
+  var ID='2026-12-04', K='novedades-teletrabajo', ITEMS=["🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre."]; var _ITEMS_ANT=["🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
   function ver(){ try{ if(localStorage.getItem(K)===ID) return; }catch(e){ return; }
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:99999;padding:18px;font-family:inherit';
