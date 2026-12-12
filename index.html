@@ -12142,6 +12142,51 @@ ${textoActaLimpio}`;
     return P.resultados.reduce((s, _, i) => s + num(ev.res && ev.res['r' + i]), 0);
   };
 
+  // ---------- Comparación con la sesión de evaluación anterior del mismo curso ----------
+  const resumenEv = (ev, P) => {
+    const den = totalGrupo(ev, P);
+    const res = P.resultados.map((_, i) => num(ev.res && ev.res['r' + i]));
+    const areas = {};
+    areasDe(ev, P).forEach(a => {
+      const nd = (ev.notas && ev.notas[a.id]) || {};
+      const v = P.niveles.map((_, j) => num(nd['n' + j]));
+      const n = v.reduce((s, x) => s + x, 0);
+      if (n) areas[a.nombre.toLowerCase()] = {nombre: a.nombre, n, ap: P.aprobado.reduce((s, j) => s + v[j], 0)};
+    });
+    return {den, res, areas, hay: res.some(Boolean) || Object.keys(areas).length > 0};
+  };
+  const fechaES = f => { const [y, m, d] = String(f).split('-'); return `${d}/${m}/${y}`; };
+  async function buscarAnterior(sesion, fecha){
+    try {
+      const sn = await window.get(window.ref(window.database, `${window.ttRaiz()}sesiones/${sesion}`));
+      if (!sn.exists()) return null;
+      const todas = sn.val() || {};
+      const P = PLANTILLAS[window.tipoPlantillaEvaluacion(sesion)];
+      const previas = Object.keys(todas).filter(f => f < fecha && todas[f] && todas[f].evaluacion).sort().reverse();
+      for (const f of previas) { const r = resumenEv(todas[f].evaluacion, P); if (r.hay) return {fecha: f, r}; }
+    } catch (e) { console.warn('Evaluación: no se pudo buscar la sesión anterior', e); }
+    return null;
+  }
+  // Devuelve [{etiqueta, antes, ahora, dif}] (porcentajes) comparando dos resúmenes
+  function compararResumenes(ant, act, P){
+    const pc = (n, d) => d ? n / d * 100 : null;
+    const filas = [];
+    P.resultados.forEach((d, i) => {
+      const a = pc(ant.res[i], ant.den), b = pc(act.res[i], act.den);
+      if (a === null || b === null || (!ant.res[i] && !act.res[i])) return;
+      filas.push({etiqueta: d, antes: a, ahora: b, bueno: i === 0});
+    });
+    Object.keys(act.areas).forEach(k => {
+      const x = act.areas[k], y = ant.areas[k]; if (!y) return;
+      filas.push({etiqueta: `${x.nombre}: ${P === PLANTILLAS.primaria ? 'aprueban' : 'lo alcanzan'}`, antes: pc(y.ap, y.n), ahora: pc(x.ap, x.n), bueno: true});
+    });
+    return filas;
+  }
+  const fmtP = v => String(Math.round(v * 10) / 10).replace('.', ',') + ' %';
+  const flecha = (f) => { const d = Math.round((f.ahora - f.antes) * 10) / 10; if (!d) return {t: '= igual', c: '#64748b'};
+    const mejora = f.bueno ? d > 0 : d < 0; return {t: (d > 0 ? '▲ +' : '▼ ') + String(d).replace('.', ',') + ' puntos', c: mejora ? '#15803d' : '#b91c1c'}; };
+  let ANT = undefined; // undefined = sin buscar; null = no hay
+
   // ---------- Estado ----------
   let EV = {}, clave = null, desuscribir = null, tipo = null, firma = '';
   const temporizadores = {};
@@ -12202,7 +12247,8 @@ ${textoActaLimpio}`;
       h += `<tr><td>${esc(d)}</td><td class="ev-num"><input type="number" min="0" inputmode="numeric" data-ev="res/r${i}" value="${esc(ev.res && ev.res['r' + i])}" ${dis}></td><td class="ev-pct" id="evPctR${i}"></td></tr>`;
     });
     h += `</tbody></table><div id="evAvisoRes"></div><div class="ev-graf" id="evGrafRes"></div>`;
-    h += `<div style="margin-top:12px">${campo('c/comparativo', 'Análisis comparativo con la sesión de evaluación inicial o anterior', 'area', c.comparativo)}</div></div>`;
+    h += `<div class="ev-graf" id="evComparativa" style="display:block"></div>`;
+    h += `<div style="margin-top:12px">${campo('c/comparativo', 'Análisis comparativo con la sesión de evaluación inicial o anterior (añade lo que quieras)', 'area', c.comparativo)}</div></div>`;
 
     h += `<div class="ev-sec"><h3>2. Análisis de resultados por ${P.palabraArea === 'área' ? 'áreas' : 'materias'}</h3>
       <div class="ev-nota">Escribe cuántos alumnos/as tienen cada calificación. El porcentaje de cada ${P.palabraArea} se calcula sobre el alumnado evaluado en ella.</div>
@@ -12289,7 +12335,25 @@ ${textoActaLimpio}`;
         pie.textContent = t;
       }
     });
-      // Gráficas
+      // Comparación automática con la sesión anterior
+    const gC = document.getElementById('evComparativa');
+    if (gC) {
+      if (ANT === undefined) gC.innerHTML = '<div class="ev-graf-tit">🔁 Comparación con la sesión de evaluación anterior</div><div class="ev-nota" style="margin:0">Buscando…</div>';
+      else if (!ANT) gC.innerHTML = '<div class="ev-graf-tit">🔁 Comparación con la sesión de evaluación anterior</div><div class="ev-nota" style="margin:0">Aún no hay una sesión de evaluación anterior de este curso en la app. A partir de la próxima, la comparación saldrá aquí sola.</div>';
+      else {
+        const act = {den: 0, res: [], areas: {}};
+        act.res = P.resultados.map((_, i) => num(leer('res/r' + i)));
+        act.den = num(leer('c/total')) || act.res.reduce((s, x) => s + x, 0);
+        areasDe(ev, P).forEach(a => { const v = P.niveles.map((_, j) => num(leer(`notas/${a.id}/n${j}`))); const n = v.reduce((s, x) => s + x, 0);
+          if (n) act.areas[a.nombre.toLowerCase()] = {nombre: a.nombre, n, ap: P.aprobado.reduce((s, j) => s + v[j], 0)}; });
+        const filas = compararResumenes(ANT.r, act, P);
+        gC.innerHTML = `<div class="ev-graf-tit">🔁 Comparación con la sesión del ${fechaES(ANT.fecha)} (automática)</div>` + (filas.length
+          ? `<div style="overflow-x:auto"><table class="ev-tabla" style="font-size:12.5px"><thead><tr><th></th><th style="text-align:center">Antes</th><th style="text-align:center">Ahora</th><th style="text-align:center">Puntos</th></tr></thead><tbody>` +
+            filas.map(f => { const fl = flecha(f); return `<tr><td style="padding:5px 6px">${esc(f.etiqueta.replace(/^Con (\w)/, (_, l) => l.toUpperCase()))}</td><td class="ev-pct" style="color:#475569;min-width:0;padding:5px 4px">${fmtP(f.antes)}</td><td class="ev-pct" style="min-width:0;padding:5px 4px">${fmtP(f.ahora)}</td><td style="text-align:center;font-weight:800;color:${fl.c};white-space:nowrap;padding:5px 4px">${fl.t.replace(' puntos', '')}</td></tr>`; }).join('') + '</tbody></table></div><div class="ev-nota" style="margin:6px 0 0">Verde: mejora · Rojo: empeora. Esta tabla pasa sola al acta.</div>'
+          : '<div class="ev-nota" style="margin:0">Escribe los resultados de esta sesión para ver la comparación.</div>');
+      }
+    }
+    // Gráficas
     const gR = document.getElementById('evGrafRes');
     if (gR) {
       const vals = P.resultados.map((_, i) => num(leer('res/r' + i)));
@@ -12379,7 +12443,9 @@ ${textoActaLimpio}`;
     clave = k; EV = {}; firma = '';
     const cont = document.getElementById('contenidoEvaluacion'); if (cont) cont.innerHTML = '';
     if (!tipo) return;
+    ANT = undefined;
     pintar();
+    buscarAnterior(s, f).then(r => { if (clave !== k) return; ANT = r; recalcular(); });
     if (window.abrirEvaluacion) {
       window.abrirEvaluacion = false;
       setTimeout(() => { const d = document.querySelector('#contenidoEvaluacion details'); if (d) { d.open = true; d.scrollIntoView({behavior: 'smooth', block: 'start'}); } }, 600);
@@ -12415,7 +12481,12 @@ ${textoActaLimpio}`;
       P.resultados.forEach((d, i) => { const v = num(ev.res && ev.res['r' + i]); x += `| ${v} | ${fmtPct(v, den)} | ${d} |\n`; });
       x += '\n';
     }
-    if (lleno(c.comparativo)) { hay = true; x += `Análisis comparativo con la sesión de evaluación inicial o anterior:\n${c.comparativo}\n\n`; }
+    const antA = await buscarAnterior(sesion, fecha);
+    if (antA) {
+      const filasC = compararResumenes(antA.r, resumenEv(ev, P), P);
+      if (filasC.length) { hay = true; x += `ANÁLISIS COMPARATIVO CON LA SESIÓN DE EVALUACIÓN ANTERIOR (${fechaES(antA.fecha)}), calculado por la app:\n| Indicador | Sesión anterior | Esta sesión | Cambio |\n` + filasC.map(f => `| ${f.etiqueta} | ${fmtP(f.antes)} | ${fmtP(f.ahora)} | ${flecha(f).t.replace(/[▲▼] ?/, '')} |`).join('\n') + '\n\n'; }
+    }
+    if (lleno(c.comparativo)) { hay = true; x += `Análisis comparativo (valoración del equipo docente):\n${c.comparativo}\n\n`; }
 
     const areas = areasDe(ev, P).filter(a => ev.notas && ev.notas[a.id] && P.niveles.some((_, j) => lleno(ev.notas[a.id]['n' + j])));
     if (areas.length) {
@@ -12449,7 +12520,7 @@ ${textoActaLimpio}`;
 <script>
 // ===== Novedades (salen una sola vez en cada dispositivo) =====
 (function(){
-  var ID='2026-12-12d', K='novedades-teletrabajo', ITEMS=["📊 <b>Gráficas en la sesión de evaluación</b>: los resultados generales y los de cada área se dibujan solos mientras escribes los números, y también salen en el acta."]; var _ITEMS_ANT=["📊 <b>Sesión de evaluación</b>: la cohesión del grupo, la convivencia, el absentismo y las materias pendientes se eligen ahora en un desplegable, con un hueco para ampliar.", "📊 <b>Sesión de evaluación</b>: primera opción al elegir la reunión. Eliges el curso y la plantilla sale abierta, lista para rellenar.", "📊 <b>Plantilla de la sesión de evaluación</b>: en las reuniones de equipo docente ya podéis rellenar la plantilla de Infantil o de Primaria desde el ordenador o el móvil. Los porcentajes salen solos y todo pasa al acta.", "🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre.", "🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
+  var ID='2026-12-12e', K='novedades-teletrabajo', ITEMS=["🔁 <b>Sesión de evaluación</b>: el análisis comparativo compara solo las cifras con la sesión de evaluación anterior del curso. Tú añades el comentario."]; var _ITEMS_ANT=["📊 <b>Gráficas en la sesión de evaluación</b>: los resultados generales y los de cada área se dibujan solos mientras escribes los números, y también salen en el acta.", "📊 <b>Sesión de evaluación</b>: la cohesión del grupo, la convivencia, el absentismo y las materias pendientes se eligen ahora en un desplegable, con un hueco para ampliar.", "📊 <b>Sesión de evaluación</b>: primera opción al elegir la reunión. Eliges el curso y la plantilla sale abierta, lista para rellenar.", "📊 <b>Plantilla de la sesión de evaluación</b>: en las reuniones de equipo docente ya podéis rellenar la plantilla de Infantil o de Primaria desde el ordenador o el móvil. Los porcentajes salen solos y todo pasa al acta.", "🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre.", "🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
   function ver(){ try{ if(localStorage.getItem(K)===ID) return; }catch(e){ return; }
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:99999;padding:18px;font-family:inherit';
