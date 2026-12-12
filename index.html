@@ -7867,7 +7867,7 @@ g.resize((402,269),Image.LANCZOS).save('logo_capitulaciones.png')`;
 
             // Sesión de evaluación: si el equipo docente ha rellenado la plantilla, va como sección propia
             const BLOQUE_EVALUACION = /SESIÓN DE EVALUACIÓN \(PLANTILLA DEL CENTRO/.test(textoActaLimpio)
-                ? `7 bis. SESIÓN DE EVALUACIÓN: sección con ese título, justo después del ORDEN DEL DÍA y antes del DESARROLLO. Reproduce los apartados que aparecen en los datos de «SESIÓN DE EVALUACIÓN (PLANTILLA DEL CENTRO)», en el mismo orden y con sus mismos títulos y números (Características generales del grupo; 1. Resultados de la evaluación; 2. Análisis de resultados por áreas o materias; 3. Absentismo; 4. Información a transmitir a cada alumno/a y familia; 5. Propuestas de mejora; 6. Necesidades detectadas; 7. Informes de Refuerzo, PT, AL, ATAL). Omite los apartados que no estén en los datos. Las líneas que empiezan y terminan por «|» son tablas: crea tablas de Word con esas columnas y filas, la primera fila como encabezado, con el mismo estilo que la tabla de funciones (9 pt, bordes finos grises, encabezado F2F2F2) y repartiendo el ancho útil de 17 cm entre las columnas. Copia los números y porcentajes TAL CUAL, sin recalcular ni redondear. Los textos (análisis, propuestas, informes) redáctalos en registro formal con las mismas reglas del DESARROLLO, sin añadir información. Escribe al alumnado solo con las iniciales que vengan en los datos. En el DESARROLLO no repitas estas tablas: en el punto donde se traten los resultados, remite a la sección SESIÓN DE EVALUACIÓN.
+                ? `7 bis. SESIÓN DE EVALUACIÓN: sección con ese título, justo después del ORDEN DEL DÍA y antes del DESARROLLO. Reproduce los apartados que aparecen en los datos de «SESIÓN DE EVALUACIÓN (PLANTILLA DEL CENTRO)», en el mismo orden y con sus mismos títulos y números (Características generales del grupo; 1. Resultados de la evaluación; 2. Análisis de resultados por áreas o materias; 3. Absentismo; 4. Información a transmitir a cada alumno/a y familia; 5. Propuestas de mejora; 6. Necesidades detectadas; 7. Informes de Refuerzo, PT, AL, ATAL). Omite los apartados que no estén en los datos. Las líneas que empiezan y terminan por «|» son tablas: crea tablas de Word con esas columnas y filas, la primera fila como encabezado, con el mismo estilo que la tabla de funciones (9 pt, bordes finos grises, encabezado F2F2F2) y repartiendo el ancho útil de 17 cm entre las columnas. Copia los números y porcentajes TAL CUAL, sin recalcular ni redondear. Los textos (análisis, propuestas, informes) redáctalos en registro formal con las mismas reglas del DESARROLLO, sin añadir información. Escribe al alumnado solo con las iniciales que vengan en los datos. En el DESARROLLO no repitas estas tablas: en el punto donde se traten los resultados, remite a la sección SESIÓN DE EVALUACIÓN. GRÁFICAS: si puedes ejecutar código, crea con matplotlib dos gráficas a partir de esas tablas y colócalas en la sección, cada una justo debajo de su tabla, a 15 cm de ancho: (1) barras horizontales con el nº de alumnos/as y el % de cada fila de «1. Resultados de la evaluación»; (2) barras apiladas al 100 % con una barra por área o materia y un color por calificación (de verde para la mejor a rojo para la peor), con leyenda. Colores suaves, fondo blanco, textos en castellano y sin título dentro de la imagen; pon debajo un pie breve en cursiva. Si no puedes ejecutar código, omite las gráficas.
 `
                 : '';
 
@@ -12052,6 +12052,17 @@ ${textoActaLimpio}`;
   .ev-lista-item textarea{min-height:48px}
   .ev-mini{font-size:13px !important;padding:6px 12px !important;width:auto !important;margin:0 !important}
   .ev-guardado{font-size:12px;font-weight:700;color:#16a34a;min-height:16px}
+  .ev-graf{background:#fff;border:2px solid #e0f2fe;border-radius:12px;padding:12px 14px;margin-top:12px}
+  .ev-graf:empty{display:none}
+  .ev-graf-tit{font-size:13.5px;font-weight:800;color:#0c4a6e;margin-bottom:10px}
+  .ev-gb{display:grid;grid-template-columns:minmax(90px,38%) 1fr;gap:8px;align-items:center;margin-bottom:7px;font-size:12.5px}
+  .ev-gb-pista{background:#f1f5f9;border-radius:6px;height:22px;position:relative;overflow:hidden}
+  .ev-gb-barra{height:100%;border-radius:6px;transition:width .35s}
+  .ev-gb-val{position:absolute;left:8px;top:0;line-height:22px;font-weight:800;color:#0f172a;font-size:12px;white-space:nowrap}
+  .ev-ap{display:flex;height:24px;border-radius:6px;overflow:hidden;background:#f1f5f9}
+  .ev-ap span{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;transition:width .35s}
+  .ev-ley{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11.5px;margin-bottom:10px}
+  .ev-ley i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
   @media (max-width:600px){ .ev-tabla td.ev-num{width:74px} .ev-tabla{font-size:13px} }
 </style>
 <script>
@@ -12064,6 +12075,7 @@ ${textoActaLimpio}`;
       resultados: ['Con todas las áreas superadas','Con un área no superada','Con dos áreas no superadas','Con tres áreas no superadas'],
       niveles: ['No adquirido','Adecuado','Bueno','Excelente'],
       aprobado: [1,2,3],
+      colores: ['#fca5a5','#fde68a','#bfdbfe','#86efac'],
       areas: [['ca','Crecimiento en Armonía (CA)'],['dee','Descubrimiento y Exploración del Entorno (DEE)'],['cr','Comunicación y Representación de la Realidad (CR)'],['in','Inglés (IN)'],['rel','Religión (REL)'],['at','Atención Educativa (AT)']],
       extra: ['Inglés','Religión','Atención Educativa','Religión Evangélica','Psicomotricidad'],
       palabraArea: 'área'
@@ -12073,6 +12085,7 @@ ${textoActaLimpio}`;
       resultados: ['Con todas las materias superadas','Con una materia no superada','Con dos materias no superadas','Con tres materias no superadas','Con cuatro materias no superadas','Con cinco materias no superadas','Con seis o más materias no superadas'],
       niveles: ['Sobresaliente','Notable','Bien','Suficiente','Insuficiente'],
       aprobado: [0,1,2,3],
+      colores: ['#86efac','#bbf7d0','#bfdbfe','#fde68a','#fca5a5'],
       areas: [['lengua','Lengua'],['mates','Matemáticas'],['cmedio','Conocimiento del Medio'],['ingles','Inglés']],
       extra: ['Educación Física','Música','Plástica','Francés','Religión','Religión Evangélica','Atención Educativa','Valores Cívicos y Éticos'],
       palabraArea: 'materia'
@@ -12188,7 +12201,7 @@ ${textoActaLimpio}`;
     P.resultados.forEach((d, i) => {
       h += `<tr><td>${esc(d)}</td><td class="ev-num"><input type="number" min="0" inputmode="numeric" data-ev="res/r${i}" value="${esc(ev.res && ev.res['r' + i])}" ${dis}></td><td class="ev-pct" id="evPctR${i}"></td></tr>`;
     });
-    h += `</tbody></table><div id="evAvisoRes"></div>`;
+    h += `</tbody></table><div id="evAvisoRes"></div><div class="ev-graf" id="evGrafRes"></div>`;
     h += `<div style="margin-top:12px">${campo('c/comparativo', 'Análisis comparativo con la sesión de evaluación inicial o anterior', 'area', c.comparativo)}</div></div>`;
 
     h += `<div class="ev-sec"><h3>2. Análisis de resultados por ${P.palabraArea === 'área' ? 'áreas' : 'materias'}</h3>
@@ -12202,7 +12215,7 @@ ${textoActaLimpio}`;
       });
       h += `<div class="ev-pie" id="evPie_${a.id}"></div></div>`;
     });
-    h += `</div>`;
+    h += `</div><div class="ev-graf" id="evGrafAreas"></div>`;
     if (puedeEditar()) {
       h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
         <select id="evNuevaArea" style="margin:0;width:auto;max-width:100%"><option value="">Añadir ${P.palabraArea}…</option>${P.extra.filter(x => !areas.some(a => a.nombre === x)).map(x => `<option>${esc(x)}</option>`).join('')}<option value="__otra">Otra…</option></select>
@@ -12276,6 +12289,34 @@ ${textoActaLimpio}`;
         pie.textContent = t;
       }
     });
+      // Gráficas
+    const gR = document.getElementById('evGrafRes');
+    if (gR) {
+      const vals = P.resultados.map((_, i) => num(leer('res/r' + i)));
+      if (!vals.some(Boolean)) gR.innerHTML = '';
+      else {
+        const cols = ['#86efac','#fde68a','#fdba74','#fca5a5','#f87171','#ef4444','#dc2626'];
+        gR.innerHTML = `<div class="ev-graf-tit">📊 Resultados de la evaluación</div>` + P.resultados.map((d, i) => {
+          const pc = den ? vals[i] / den * 100 : 0;
+          return `<div class="ev-gb"><span>${esc(d.replace(/^Con (\w)/, (_, l) => l.toUpperCase()))}</span><div class="ev-gb-pista"><div class="ev-gb-barra" style="width:${Math.min(pc,100)}%;background:${cols[i]}"></div><span class="ev-gb-val">${vals[i]} · ${fmtPct(vals[i], den)}</span></div></div>`;
+        }).join('');
+      }
+    }
+    const gA = document.getElementById('evGrafAreas');
+    if (gA) {
+      const filas = areasDe(ev, P).map(a => {
+        const v = P.niveles.map((_, j) => num(leer(`notas/${a.id}/n${j}`)));
+        return {a, v, n: v.reduce((s, x) => s + x, 0)};
+      }).filter(f => f.n);
+      if (!filas.length) gA.innerHTML = '';
+      else {
+        const ley = P.niveles.map((nv, j) => `<span><i style="background:${P.colores[j]}"></i>${esc(nv)}</span>`).join('');
+        gA.innerHTML = `<div class="ev-graf-tit">📊 Resultados por ${P.palabraArea === 'área' ? 'áreas' : 'materias'}</div><div class="ev-ley">${ley}</div>` + filas.map(f =>
+          `<div class="ev-gb"><span><b>${esc(f.a.nombre)}</b></span><div class="ev-ap">${f.v.map((x, j) => {
+            const pc = x / f.n * 100; return x ? `<span style="width:${pc}%;background:${P.colores[j]}" title="${esc(P.niveles[j])}: ${x} (${fmtPct(x, f.n)})">${pc >= 12 ? Math.round(pc) + '%' : ''}</span>` : '';
+          }).join('')}</div></div>`).join('');
+      }
+    }
   }
 
   // ---------- Eventos ----------
@@ -12408,7 +12449,7 @@ ${textoActaLimpio}`;
 <script>
 // ===== Novedades (salen una sola vez en cada dispositivo) =====
 (function(){
-  var ID='2026-12-12c', K='novedades-teletrabajo', ITEMS=["📊 <b>Sesión de evaluación</b>: la cohesión del grupo, la convivencia, el absentismo y las materias pendientes se eligen ahora en un desplegable, con un hueco para ampliar."]; var _ITEMS_ANT=["📊 <b>Sesión de evaluación</b>: primera opción al elegir la reunión. Eliges el curso y la plantilla sale abierta, lista para rellenar.", "📊 <b>Plantilla de la sesión de evaluación</b>: en las reuniones de equipo docente ya podéis rellenar la plantilla de Infantil o de Primaria desde el ordenador o el móvil. Los porcentajes salen solos y todo pasa al acta.", "🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre.", "🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
+  var ID='2026-12-12d', K='novedades-teletrabajo', ITEMS=["📊 <b>Gráficas en la sesión de evaluación</b>: los resultados generales y los de cada área se dibujan solos mientras escribes los números, y también salen en el acta."]; var _ITEMS_ANT=["📊 <b>Sesión de evaluación</b>: la cohesión del grupo, la convivencia, el absentismo y las materias pendientes se eligen ahora en un desplegable, con un hueco para ampliar.", "📊 <b>Sesión de evaluación</b>: primera opción al elegir la reunión. Eliges el curso y la plantilla sale abierta, lista para rellenar.", "📊 <b>Plantilla de la sesión de evaluación</b>: en las reuniones de equipo docente ya podéis rellenar la plantilla de Infantil o de Primaria desde el ordenador o el móvil. Los porcentajes salen solos y todo pasa al acta.", "🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre.", "🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
   function ver(){ try{ if(localStorage.getItem(K)===ID) return; }catch(e){ return; }
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:99999;padding:18px;font-family:inherit';
