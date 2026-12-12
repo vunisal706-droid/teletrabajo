@@ -3841,6 +3841,8 @@
 
             <div id="contenidoFunciones"></div>
 
+            <div id="contenidoEvaluacion"></div>
+
             <div id="contenidoPuntos"></div>
         </div>
 
@@ -4747,6 +4749,8 @@ window.ttRaiz = function () { return (window.ttUsuario && window.ttUsuario.invit
             "claustro": "CLAUSTRO", "claustro-extraordinario": "CLAUSTRO", "etcp": "ETCP", "consejo-escolar": "CONSEJO ESCOLAR"
         };
 
+        window.mapeoReunionOrgano = mapeoReunionOrgano;
+
         // Funciones de cada órgano (Decreto 328/2010, Reglamento Orgánico de los CEIP)
         // Se muestran en la sesión para marcar las que se trabajan ese día y reflejarlas en el acta.
         const FUNCIONES_ORGANO = {
@@ -5531,6 +5535,9 @@ window.ttRaiz = function () { return (window.ttUsuario && window.ttUsuario.invit
                     cargarFuncionesOrgano(snapshot);
                 });
             }
+
+            // Plantilla de la sesión de evaluación (solo equipos docentes)
+            if (window.iniciarPlantillaEvaluacion) window.iniciarPlantillaEvaluacion();
         };
 
 
@@ -7615,6 +7622,11 @@ window.ttRaiz = function () { return (window.ttUsuario && window.ttUsuario.invit
                 }
             }
             
+            // Plantilla de la sesión de evaluación (equipos docentes)
+            if (window.textoEvaluacionActa) {
+                try { texto += await window.textoEvaluacionActa(sesion, fecha); } catch (e) { /* sin plantilla */ }
+            }
+
             // Orden del día
             texto += '📌 ORDEN DEL DÍA:\n';
             texto += '═══════════════════════════════════════════\n\n';
@@ -7832,6 +7844,12 @@ g.resize((402,269),Image.LANCZOS).save('logo_capitulaciones.png')`;
                 ? 'MUY IMPORTANTE — REDACCIÓN IMPERSONAL: no menciones el nombre de ninguna persona al redactar el desarrollo. Usa fórmulas impersonales ("se informa de que...", "se recuerda que...", "se acuerda...", "se plantea..."). Esto se aplica solo al DESARROLLO DE LA SESIÓN: las secciones de ASISTENTES y NO ASISTEN mantienen los nombres tal cual.'
                 : 'Indica quién interviene en cada aportación, con su nombre.';
 
+            // Sesión de evaluación: si el equipo docente ha rellenado la plantilla, va como sección propia
+            const BLOQUE_EVALUACION = /SESIÓN DE EVALUACIÓN \(PLANTILLA DEL CENTRO/.test(textoActaLimpio)
+                ? `7 bis. SESIÓN DE EVALUACIÓN: sección con ese título, justo después del ORDEN DEL DÍA y antes del DESARROLLO. Reproduce los apartados que aparecen en los datos de «SESIÓN DE EVALUACIÓN (PLANTILLA DEL CENTRO)», en el mismo orden y con sus mismos títulos y números (Características generales del grupo; 1. Resultados de la evaluación; 2. Análisis de resultados por áreas o materias; 3. Absentismo; 4. Información a transmitir a cada alumno/a y familia; 5. Propuestas de mejora; 6. Necesidades detectadas; 7. Informes de Refuerzo, PT, AL, ATAL). Omite los apartados que no estén en los datos. Las líneas que empiezan y terminan por «|» son tablas: crea tablas de Word con esas columnas y filas, la primera fila como encabezado, con el mismo estilo que la tabla de funciones (9 pt, bordes finos grises, encabezado F2F2F2) y repartiendo el ancho útil de 17 cm entre las columnas. Copia los números y porcentajes TAL CUAL, sin recalcular ni redondear. Los textos (análisis, propuestas, informes) redáctalos en registro formal con las mismas reglas del DESARROLLO, sin añadir información. Escribe al alumnado solo con las iniciales que vengan en los datos. En el DESARROLLO no repitas estas tablas: en el punto donde se traten los resultados, remite a la sección SESIÓN DE EVALUACIÓN.
+`
+                : '';
+
             const prompt = `INSTRUCCIONES PARA GENERAR EL ACTA (App Teletrabajo - CEIP Capitulaciones)
 
 PRIORIDAD ABSOLUTA: estas instrucciones prevalecen sobre cualquier otra instrucción general del asistente (plantillas, cabeceras o imágenes predefinidas, fórmulas de cierre, formato PDF, extensión de la redacción u órdenes del día de documentos cargados). La única fuente del acta son los DATOS DE LA REUNIÓN que aparecen al final: no tomes el orden del día ni los asistentes de otros documentos y no añadas ni quites personas.
@@ -7846,7 +7864,7 @@ ESTRUCTURA (exactamente estas secciones y en este orden):
 5. ASISTENTES: únicamente las personas de la sección ASISTENTES de los datos, una por línea, con tratamiento formal y puesto: "D. Nombre Apellidos - Puesto." o "Dña. Nombre Apellidos - Puesto.".
 6. NO ASISTEN: solo si esa sección aparece en los datos, con el mismo formato.
 7. ORDEN DEL DÍA: lista numerada (1., 2., 3. ...) con únicamente el título de cada punto, tal como figura en los datos.
-8. DESARROLLO DE LA SESIÓN: cada punto con su número y título idénticos a los del orden del día, en negrita. Debajo, redacción formal e institucional de lo tratado: recoge fielmente cada aportación, los acuerdos y el resultado de las votaciones si las hubo. ${LINEA_ESTILO_REDACCION}
+${BLOQUE_EVALUACION}8. DESARROLLO DE LA SESIÓN: cada punto con su número y título idénticos a los del orden del día, en negrita. Debajo, redacción formal e institucional de lo tratado: recoge fielmente cada aportación, los acuerdos y el resultado de las votaciones si las hubo. ${LINEA_ESTILO_REDACCION}
 
    REGISTRO Y DESARROLLO (muy importante): el acta es un documento oficial que leerán la inspección educativa y la administración. Las aportaciones llegan escritas de forma coloquial, telegráfica o con notas sueltas: tu trabajo es REDACTARLAS de nuevo en registro administrativo culto, con párrafos completos y trabados, terminología educativa precisa y conectores propios de un documento oficial ("En relación con este punto...", "Asimismo, se traslada que...", "Por último, se señala que..."). Desarrolla con amplitud: una nota breve debe convertirse en una o varias frases bien construidas. Ejemplo de la transformación esperada: "los niños van bien en lenguaje" debe redactarse como "se informa de que el alumnado presenta una evolución favorable en el área de Lengua Castellana y Literatura".
    LÍMITE ABSOLUTO DE ESA AMPLIACIÓN: enriqueces la FORMA de decirlo, nunca el CONTENIDO. Está terminantemente prohibido añadir información que no esté en los datos: no inventes causas ni explicaciones ("gracias al trabajo desarrollado en el aula..."), ni grados o matices que nadie expresó ("un progreso notable", "una mejora significativa"), ni consecuencias, medidas, responsables, plazos, cifras ni valoraciones. Tampoco añadas adjetivos valorativos. Si una aportación afirma un hecho sin explicar el porqué, el acta lo recoge igual: sin el porqué. Toda afirmación del acta debe poder rastrearse hasta algo que alguien escribió realmente.
@@ -7877,7 +7895,7 @@ FORMATO DEL WORD:
 - A4. Márgenes: superior 3 cm; inferior, izquierdo y derecho 2 cm; distancia del encabezado 0,8 cm. El título del acta debe quedar claramente separado del encabezado: deja aproximadamente 0,8 cm de espacio entre el encabezado (logo y nombre del centro) y la primera línea del cuerpo, sin que queden pegados.
 - Cuerpo en Arial 11 pt, interlineado sencillo y 4 pt de espacio después de cada párrafo. Títulos de sección en negrita y mayúsculas.
 - Pie de página centrado con "Página X de Y" (campos PAGE y NUMPAGES).
-- ANCHOS DE TABLA (en ambas tablas): si usas python-docx, pon table.autofit = False y fija el ancho en table.columns[i].width Y en cell.width de TODAS las celdas. Si solo lo fijas en un sitio, Word reparte las columnas al 50% y la tabla sale mal.
+- ANCHOS DE TABLA (en todas las tablas): si usas python-docx, pon table.autofit = False y fija el ancho en table.columns[i].width Y en cell.width de TODAS las celdas. Si solo lo fijas en un sitio, Word reparte las columnas al 50% y la tabla sale mal.
 - Estilo administrativo sobrio, sin colores llamativos.
 
 AL FINALIZAR: facilita la descarga del .docx y pregunta: "¿Quieres que corrija algo del acta?"
@@ -11973,10 +11991,380 @@ ${textoActaLimpio}`;
             }
         });
     </script>
+<!-- ===== Plantilla de la sesión de evaluación (Equipos docentes) ===== -->
+<style>
+  .ev-card{border:2px solid #0ea5e9;background:linear-gradient(135deg,#f0f9ff 0%,#ffffff 100%)}
+  .ev-card > summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .ev-card > summary::-webkit-details-marker{display:none}
+  .ev-card h2{margin:0;color:#0369a1;font-size:19px}
+  .ev-flecha{margin-left:auto;font-size:14px;font-weight:700;color:#0369a1;background:#e0f2fe;border-radius:999px;padding:4px 12px}
+  .ev-card[open] .ev-flecha-txt::after{content:'Ocultar'}
+  .ev-card:not([open]) .ev-flecha-txt::after{content:'Rellenar'}
+  .ev-sec{margin-top:18px;padding-top:14px;border-top:2px dashed #bae6fd}
+  .ev-sec h3{font-size:15.5px;color:#0c4a6e;margin:0 0 10px}
+  .ev-nota{font-size:12px;color:var(--text-light);margin:-4px 0 10px;line-height:1.4}
+  .ev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+  .ev-campo label{display:block;font-size:13px;font-weight:700;margin-bottom:4px;color:#334155}
+  .ev-campo input,.ev-campo textarea,.ev-tabla input{margin:0 !important;width:100%;box-sizing:border-box}
+  .ev-campo textarea{min-height:64px;resize:vertical}
+  .ev-tabla{width:100%;border-collapse:collapse;font-size:14px}
+  .ev-tabla th,.ev-tabla td{border:1px solid #e2e8f0;padding:6px 8px;text-align:left;vertical-align:middle}
+  .ev-tabla th{background:#f1f5f9;font-size:12.5px}
+  .ev-tabla td.ev-num{width:96px}
+  .ev-tabla td.ev-num input{text-align:center;padding:8px 4px}
+  .ev-pct{font-weight:800;color:#0369a1;white-space:nowrap;text-align:center;min-width:62px}
+  .ev-aviso{font-size:12.5px;font-weight:700;margin-top:8px;padding:6px 10px;border-radius:8px}
+  .ev-ok{background:#dcfce7;color:#14532d}
+  .ev-mal{background:#fef3c7;color:#92400e}
+  .ev-areas{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+  .ev-area{background:#fff;border:2px solid #e0f2fe;border-radius:12px;padding:10px 12px}
+  .ev-area-cab{display:flex;align-items:center;gap:6px;margin-bottom:8px}
+  .ev-area-cab b{flex:1;font-size:14px;color:#0c4a6e}
+  .ev-fila{display:grid;grid-template-columns:1fr 72px 62px;gap:6px;align-items:center;margin-bottom:5px;font-size:13px}
+  .ev-fila input{margin:0 !important;text-align:center;padding:7px 4px;width:100%;box-sizing:border-box}
+  .ev-pie{font-size:12px;color:var(--text-light);margin-top:6px;font-weight:600}
+  .ev-x{background:transparent;border:none;cursor:pointer;font-size:17px;color:#94a3b8;padding:2px 6px}
+  .ev-x:hover{color:#dc2626}
+  .ev-lista-item{display:grid;gap:6px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:8px;margin-bottom:8px;position:relative}
+  .ev-lista-item .ev-x{position:absolute;top:2px;right:2px}
+  .ev-lista-item input,.ev-lista-item textarea{margin:0 !important;width:calc(100% - 26px);box-sizing:border-box}
+  .ev-lista-item textarea{min-height:48px}
+  .ev-mini{font-size:13px !important;padding:6px 12px !important;width:auto !important;margin:0 !important}
+  .ev-guardado{font-size:12px;font-weight:700;color:#16a34a;min-height:16px}
+  @media (max-width:600px){ .ev-tabla td.ev-num{width:74px} .ev-tabla{font-size:13px} }
+</style>
+<script>
+(function(){
+  'use strict';
+  // Plantillas del centro (Drive): «MODELO ACTA EVALUACIÓN INFANTIL» y «Modelo de acta evaluación primaria»
+  const PLANTILLAS = {
+    infantil: {
+      titulo: 'Infantil',
+      resultados: ['Con todas las áreas superadas','Con un área no superada','Con dos áreas no superadas','Con tres áreas no superadas'],
+      niveles: ['No adquirido','Adecuado','Bueno','Excelente'],
+      aprobado: [1,2,3],
+      areas: [['ca','Crecimiento en Armonía (CA)'],['dee','Descubrimiento y Exploración del Entorno (DEE)'],['cr','Comunicación y Representación de la Realidad (CR)'],['in','Inglés (IN)'],['rel','Religión (REL)'],['at','Atención Educativa (AT)']],
+      extra: ['Inglés','Religión','Atención Educativa','Religión Evangélica','Psicomotricidad'],
+      palabraArea: 'área'
+    },
+    primaria: {
+      titulo: 'Primaria',
+      resultados: ['Con todas las materias superadas','Con una materia no superada','Con dos materias no superadas','Con tres materias no superadas','Con cuatro materias no superadas','Con cinco materias no superadas','Con seis o más materias no superadas'],
+      niveles: ['Sobresaliente','Notable','Bien','Suficiente','Insuficiente'],
+      aprobado: [0,1,2,3],
+      areas: [['lengua','Lengua'],['mates','Matemáticas'],['cmedio','Conocimiento del Medio'],['ingles','Inglés']],
+      extra: ['Educación Física','Música','Plástica','Francés','Religión','Religión Evangélica','Atención Educativa','Valores Cívicos y Éticos'],
+      palabraArea: 'materia'
+    }
+  };
+  const TEXTOS = [
+    ['cohesion','Grado de cohesión del grupo','text'],
+    ['total','Nº total de alumnos/as','number'],
+    ['repetidores','Nº de repetidores','number'],
+    ['pendientes','Nº de alumnos/as con materias pendientes (por materia)','text'],
+    ['convivencia','Convivencia','text'],
+    ['absentismoGen','Absentismo','text']
+  ];
+  const MEJORAS = [['mejCentro','Por parte del centro y el profesorado'],['mejAlumnado','Por parte del alumnado (con medidas para conseguirlo)'],['mejFamilias','Por parte de las familias (con medidas para conseguirlo)'],['mejOtros','Por parte de otros agentes sociales']];
+  const INFORMES = [['infRefuerzo','Refuerzo educativo'],['infPT','PT'],['infAL','AL'],['infATAL','ATAL']];
+  const LISTAS = {
+    absentismo: {campos:[['a','Apellidos y nombre (o iniciales)','text'],['b','Nº de faltas','number'],['c','Causas','text']], boton:'+ Añadir alumno/a'},
+    familias:   {campos:[['a','Apellidos y nombre (o iniciales)','text'],['b','Motivo','text']], boton:'+ Añadir familia'},
+    necesidades:{campos:[['a','Nombre y apellidos (o iniciales)','text'],['b','Propuestas por parte del centro','area'],['c','Propuestas por parte de otros agentes','area']], boton:'+ Añadir alumno/a'}
+  };
+
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const num = v => { const n = parseInt(v, 10); return isNaN(n) || n < 0 ? 0 : n; };
+  const fmtPct = (n, d) => { if (!d) return '—'; const p = Math.round(n / d * 1000) / 10; return String(p).replace('.', ',') + ' %'; };
+  const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+  window.tipoPlantillaEvaluacion = function(sesion){
+    const org = window.mapeoReunionOrgano ? window.mapeoReunionOrgano[sesion] : null;
+    if (org !== 'EQUIPOS DOCENTES') return null;
+    return /^infantil/.test(sesion) ? 'infantil' : 'primaria';
+  };
+  const ruta = (s, f) => `${window.ttRaiz()}sesiones/${s}/${f}/evaluacion`;
+  const areasDe = (ev, P) => {
+    if (ev.areas && Object.keys(ev.areas).length) return Object.entries(ev.areas).map(([id, a]) => ({id, nombre: a.nombre, orden: a.orden || 0})).sort((x, y) => x.orden - y.orden);
+    return P.areas.map(([id, nombre], i) => ({id, nombre, orden: i}));
+  };
+  const listaDe = (ev, k) => Object.entries((ev.listas && ev.listas[k]) || {}).map(([id, v]) => ({id, ...v})).sort((a, b) => (a.t || 0) - (b.t || 0));
+  const totalGrupo = (ev, P) => {
+    const t = num(ev.c && ev.c.total);
+    if (t) return t;
+    return P.resultados.reduce((s, _, i) => s + num(ev.res && ev.res['r' + i]), 0);
+  };
+
+  // ---------- Estado ----------
+  let EV = {}, clave = null, desuscribir = null, tipo = null, firma = '';
+  const temporizadores = {};
+
+  function puedeEditar(){ return window.usuarioActual && window.usuarioActual.rol !== 'familia'; }
+
+  function guardar(path, valor){
+    if (!clave) return;
+    clearTimeout(temporizadores[path]);
+    temporizadores[path + '_pend'] = true;
+    temporizadores[path] = setTimeout(async () => {
+      try {
+        await window.update(window.ref(window.database, ruta(window.sesionActual, window.fechaActual)), {[path]: (valor === '' || valor === undefined) ? null : valor});
+        const g = document.getElementById('evGuardado'); if (g) { g.textContent = '✔ Guardado'; clearTimeout(g._t); g._t = setTimeout(() => g.textContent = '', 1600); }
+      } catch (e) { console.warn('Evaluación: no se pudo guardar', e); alert('No se ha podido guardar la plantilla de evaluación. Comprueba la conexión.'); }
+      delete temporizadores[path + '_pend'];
+    }, 450);
+  }
+
+  // ---------- Pintar ----------
+  function campo(path, etiqueta, tipoCampo, valor){
+    const dis = puedeEditar() ? '' : 'disabled';
+    if (tipoCampo === 'area') return `<div class="ev-campo"><label>${esc(etiqueta)}</label><textarea data-ev="${path}" ${dis}>${esc(valor)}</textarea></div>`;
+    return `<div class="ev-campo"><label>${esc(etiqueta)}</label><input type="${tipoCampo}" ${tipoCampo === 'number' ? 'min="0" inputmode="numeric"' : ''} data-ev="${path}" value="${esc(valor)}" ${dis}></div>`;
+  }
+
+  function pintar(){
+    const cont = document.getElementById('contenidoEvaluacion');
+    if (!cont) return;
+    if (!tipo) { cont.innerHTML = ''; return; }
+    const P = PLANTILLAS[tipo], ev = EV, c = ev.c || {};
+    const dis = puedeEditar() ? '' : 'disabled';
+    const areas = areasDe(ev, P);
+    const mes = (window.fechaActual || '').slice(5, 7);
+    const abierta = cont.querySelector('details') ? cont.querySelector('details').open
+                  : (['12','03','06'].includes(mes) || Object.keys(ev).length > 0);
+
+    let h = `<details class="card ev-card" ${abierta ? 'open' : ''}><summary>
+      <h2>📊 Plantilla de la sesión de evaluación · ${P.titulo}</h2>
+      <span class="ev-flecha"><span class="ev-flecha-txt"></span></span></summary>
+      <div class="ev-nota" style="margin-top:10px">La plantilla del centro para rellenar aquí, en el ordenador o en el móvil. Los porcentajes se calculan solos y todo pasa al acta. Para el alumnado, usad <b>iniciales</b> (p. ej., R.A.R.).</div>
+      <div class="ev-guardado" id="evGuardado"></div>`;
+
+    h += `<div class="ev-sec"><h3>Características generales del grupo</h3><div class="ev-grid">`;
+    TEXTOS.forEach(([k, et, t]) => { h += campo('c/' + k, et, t, c[k]); });
+    h += `</div></div>`;
+
+    h += `<div class="ev-sec"><h3>1. Resultados de la evaluación</h3>
+      <div class="ev-nota">Escribe cuántos alumnos/as hay en cada caso. El porcentaje sale sobre el nº total de alumnos/as.</div>
+      <table class="ev-tabla"><thead><tr><th>Descripción</th><th style="text-align:center">Nº</th><th style="text-align:center">%</th></tr></thead><tbody>`;
+    P.resultados.forEach((d, i) => {
+      h += `<tr><td>${esc(d)}</td><td class="ev-num"><input type="number" min="0" inputmode="numeric" data-ev="res/r${i}" value="${esc(ev.res && ev.res['r' + i])}" ${dis}></td><td class="ev-pct" id="evPctR${i}"></td></tr>`;
+    });
+    h += `</tbody></table><div id="evAvisoRes"></div>`;
+    h += `<div style="margin-top:12px">${campo('c/comparativo', 'Análisis comparativo con la sesión de evaluación inicial o anterior', 'area', c.comparativo)}</div></div>`;
+
+    h += `<div class="ev-sec"><h3>2. Análisis de resultados por ${P.palabraArea === 'área' ? 'áreas' : 'materias'}</h3>
+      <div class="ev-nota">Escribe cuántos alumnos/as tienen cada calificación. El porcentaje de cada ${P.palabraArea} se calcula sobre el alumnado evaluado en ella.</div>
+      <div class="ev-areas">`;
+    areas.forEach(a => {
+      const nd = (ev.notas && ev.notas[a.id]) || {};
+      h += `<div class="ev-area"><div class="ev-area-cab"><b>${esc(a.nombre)}</b>${puedeEditar() ? `<button class="ev-x" title="Quitar ${esc(a.nombre)}" onclick="evQuitarArea('${a.id}')">✕</button>` : ''}</div>`;
+      P.niveles.forEach((nv, j) => {
+        h += `<div class="ev-fila"><span>${esc(nv)}</span><input type="number" min="0" inputmode="numeric" data-ev="notas/${a.id}/n${j}" value="${esc(nd['n' + j])}" ${dis}><span class="ev-pct" id="evPct_${a.id}_${j}"></span></div>`;
+      });
+      h += `<div class="ev-pie" id="evPie_${a.id}"></div></div>`;
+    });
+    h += `</div>`;
+    if (puedeEditar()) {
+      h += `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center">
+        <select id="evNuevaArea" style="margin:0;width:auto;max-width:100%"><option value="">Añadir ${P.palabraArea}…</option>${P.extra.filter(x => !areas.some(a => a.nombre === x)).map(x => `<option>${esc(x)}</option>`).join('')}<option value="__otra">Otra…</option></select>
+        <button class="btn btn-outline ev-mini" onclick="evAnadirArea()">+ Añadir</button></div>`;
+    }
+    if (tipo === 'primaria') h += `<div style="margin-top:12px">${campo('c/evolPendientes', 'Evolución del alumnado con programas de recuperación de aprendizajes no adquiridos (pendientes)', 'area', c.evolPendientes)}</div>`;
+    h += `</div>`;
+
+    const bloqueLista = (k, titulo, nota) => {
+      const L = LISTAS[k], items = listaDe(ev, k);
+      let s = `<div class="ev-sec"><h3>${titulo}</h3>${nota ? `<div class="ev-nota">${nota}</div>` : ''}`;
+      if (!items.length) s += `<div class="ev-nota" style="margin:0 0 8px">Sin alumnado en esta lista.</div>`;
+      items.forEach(it => {
+        s += `<div class="ev-lista-item">${puedeEditar() ? `<button class="ev-x" title="Quitar" onclick="evQuitarItem('${k}','${it.id}')">✕</button>` : ''}`;
+        L.campos.forEach(([f, et, t]) => {
+          const p = `listas/${k}/${it.id}/${f}`;
+          s += t === 'area' ? `<textarea data-ev="${p}" placeholder="${esc(et)}" ${dis}>${esc(it[f])}</textarea>`
+                            : `<input type="${t}" ${t === 'number' ? 'min="0" inputmode="numeric"' : ''} data-ev="${p}" placeholder="${esc(et)}" value="${esc(it[f])}" ${dis}>`;
+        });
+        s += `</div>`;
+      });
+      if (puedeEditar()) s += `<button class="btn btn-outline ev-mini" onclick="evAnadirItem('${k}')">${L.boton}</button>`;
+      return s + `</div>`;
+    };
+    h += bloqueLista('absentismo', '3. Absentismo', 'Alumnado que ha faltado asiduamente.');
+    h += bloqueLista('familias', '4. Información a transmitir a cada alumno/a y familia', 'Alumnado cuya familia será citada por el tutor o tutora.');
+
+    h += `<div class="ev-sec"><h3>5. Propuestas de mejora</h3><div class="ev-grid">`;
+    MEJORAS.forEach(([k, et]) => { h += campo('c/' + k, et, 'area', c[k]); });
+    h += `</div></div>`;
+
+    h += bloqueLista('necesidades', '6. Necesidades detectadas en el alumnado y propuestas específicas', '');
+
+    h += `<div class="ev-sec"><h3>7. Informes de Refuerzo, PT, AL y ATAL</h3><div class="ev-grid">`;
+    INFORMES.forEach(([k, et]) => { h += campo('c/' + k, et, 'area', c[k]); });
+    h += `</div></div></details>`;
+
+    // Conservar el foco y el cursor al repintar
+    const act = document.activeElement, kAct = act && act.dataset ? act.dataset.ev : null;
+    const selIni = kAct && act.selectionStart, selFin = kAct && act.selectionEnd;
+    cont.innerHTML = h;
+    if (kAct) { const el = cont.querySelector(`[data-ev="${kAct}"]`); if (el) { el.focus(); try { el.setSelectionRange(selIni, selFin); } catch(_){} } }
+    recalcular();
+  }
+
+  function recalcular(){
+    if (!tipo) return;
+    const P = PLANTILLAS[tipo], ev = EV;
+    const leer = path => { const el = document.querySelector(`#contenidoEvaluacion [data-ev="${path}"]`); return el ? el.value : ''; };
+    const totalCampo = num(leer('c/total'));
+    let suma = 0; P.resultados.forEach((_, i) => suma += num(leer('res/r' + i)));
+    const den = totalCampo || suma;
+    P.resultados.forEach((_, i) => { const el = document.getElementById('evPctR' + i); if (el) el.textContent = leer('res/r' + i) !== '' ? fmtPct(num(leer('res/r' + i)), den) : ''; });
+    const aviso = document.getElementById('evAvisoRes');
+    if (aviso) {
+      if (!suma) aviso.innerHTML = '';
+      else if (!totalCampo) aviso.innerHTML = `<div class="ev-aviso ev-mal">Suma: ${suma} alumnos/as. Escribe el nº total de alumnos/as arriba para que el porcentaje sea sobre todo el grupo.</div>`;
+      else if (suma !== totalCampo) aviso.innerHTML = `<div class="ev-aviso ev-mal">⚠️ La suma es ${suma} y el grupo tiene ${totalCampo}. Revisa los números.</div>`;
+      else aviso.innerHTML = `<div class="ev-aviso ev-ok">✔ Suma: ${suma} de ${totalCampo} alumnos/as.</div>`;
+    }
+    areasDe(ev, P).forEach(a => {
+      const vals = P.niveles.map((_, j) => leer(`notas/${a.id}/n${j}`));
+      const n = vals.reduce((s, v) => s + num(v), 0);
+      vals.forEach((v, j) => { const el = document.getElementById(`evPct_${a.id}_${j}`); if (el) el.textContent = v !== '' ? fmtPct(num(v), n) : ''; });
+      const pie = document.getElementById('evPie_' + a.id);
+      if (pie) {
+        if (!n) { pie.textContent = ''; return; }
+        const ap = P.aprobado.reduce((s, j) => s + num(vals[j]), 0);
+        let t = `Evaluados: ${n} · ${tipo === 'primaria' ? 'Aprueban' : 'Lo alcanzan'}: ${fmtPct(ap, n)}`;
+        if (totalCampo && n !== totalCampo) t += ` · (el grupo tiene ${totalCampo})`;
+        pie.textContent = t;
+      }
+    });
+  }
+
+  // ---------- Eventos ----------
+  document.addEventListener('input', e => {
+    const el = e.target; if (!el.dataset || !el.dataset.ev || !el.closest('#contenidoEvaluacion')) return;
+    let v = el.value;
+    if (el.type === 'number') { v = v === '' ? '' : num(v); }
+    guardar(el.dataset.ev, v);
+    recalcular();
+  });
+
+  window.evAnadirArea = function(){
+    const P = PLANTILLAS[tipo], sel = document.getElementById('evNuevaArea');
+    let nombre = sel ? sel.value : '';
+    if (nombre === '__otra') nombre = (prompt(`Nombre de la ${P.palabraArea}:`) || '').trim();
+    if (!nombre) return;
+    const areas = areasDe(EV, P);
+    if (areas.some(a => a.nombre.toLowerCase() === nombre.toLowerCase())) return;
+    const upd = {};
+    if (!EV.areas || !Object.keys(EV.areas).length) areas.forEach(a => upd[`areas/${a.id}`] = {nombre: a.nombre, orden: a.orden});
+    upd[`areas/${nuevoId()}`] = {nombre, orden: areas.length};
+    window.update(window.ref(window.database, ruta(window.sesionActual, window.fechaActual)), upd);
+  };
+  window.evQuitarArea = function(id){
+    const P = PLANTILLAS[tipo], areas = areasDe(EV, P), a = areas.find(x => x.id === id);
+    if (!a || !confirm(`¿Quitar «${a.nombre}» y sus datos de la plantilla?`)) return;
+    if (areas.length <= 1) { alert(`Tiene que quedar al menos una ${P.palabraArea}.`); return; }
+    const upd = {};
+    if (!EV.areas || !Object.keys(EV.areas).length) areas.forEach(x => { if (x.id !== id) upd[`areas/${x.id}`] = {nombre: x.nombre, orden: x.orden}; });
+    else upd[`areas/${id}`] = null;
+    upd[`notas/${id}`] = null;
+    window.update(window.ref(window.database, ruta(window.sesionActual, window.fechaActual)), upd);
+  };
+  window.evAnadirItem = function(k){
+    window.update(window.ref(window.database, ruta(window.sesionActual, window.fechaActual)), {[`listas/${k}/${nuevoId()}`]: {t: Date.now()}});
+  };
+  window.evQuitarItem = function(k, id){
+    if (!confirm('¿Quitar esta fila?')) return;
+    window.update(window.ref(window.database, ruta(window.sesionActual, window.fechaActual)), {[`listas/${k}/${id}`]: null});
+  };
+
+  // Firma de la estructura: si cambia (áreas o filas), se repinta; si no, solo se actualizan valores
+  const firmaDe = ev => JSON.stringify([Object.keys(ev.areas || {}).sort(), Object.values(ev.areas || {}).map(a => a.nombre), Object.keys(LISTAS).map(k => Object.keys((ev.listas && ev.listas[k]) || {}).sort())]);
+
+  function aplicarValores(){
+    document.querySelectorAll('#contenidoEvaluacion [data-ev]').forEach(el => {
+      if (el === document.activeElement || temporizadores[el.dataset.ev + '_pend']) return;
+      const v = el.dataset.ev.split('/').reduce((o, k) => (o == null ? undefined : o[k]), EV);
+      const nuevo = v == null ? '' : String(v);
+      if (el.value !== nuevo) el.value = nuevo;
+    });
+    recalcular();
+  }
+
+  window.iniciarPlantillaEvaluacion = function(){
+    const s = window.sesionActual, f = window.fechaActual, k = s + '/' + f;
+    tipo = window.tipoPlantillaEvaluacion(s);
+    if (k === clave && desuscribir) return;
+    if (desuscribir) { try { desuscribir(); } catch(_){} desuscribir = null; }
+    clave = k; EV = {}; firma = '';
+    const cont = document.getElementById('contenidoEvaluacion'); if (cont) cont.innerHTML = '';
+    if (!tipo) return;
+    pintar();
+    desuscribir = window.onValue(window.ref(window.database, ruta(s, f)), snap => {
+      if (clave !== k) return;
+      EV = snap.exists() ? (snap.val() || {}) : {};
+      const fNueva = firmaDe(EV);
+      if (fNueva !== firma || !document.querySelector('#contenidoEvaluacion details')) { firma = fNueva; pintar(); }
+      else aplicarValores();
+    });
+  };
+
+  // ---------- Texto para el acta ----------
+  window.textoEvaluacionActa = async function(sesion, fecha){
+    const t = window.tipoPlantillaEvaluacion(sesion);
+    if (!t) return '';
+    let ev = {};
+    try { const sn = await window.get(window.ref(window.database, ruta(sesion, fecha))); ev = sn.exists() ? (sn.val() || {}) : {}; } catch(e) { return ''; }
+    if (!Object.keys(ev).length) return '';
+    const P = PLANTILLAS[t], c = ev.c || {};
+    const lleno = v => v !== undefined && v !== null && String(v).trim() !== '';
+    const den = totalGrupo(ev, P);
+    let x = '', hay = false;
+    x += `SESIÓN DE EVALUACIÓN (PLANTILLA DEL CENTRO - ${P.titulo.toUpperCase()}):\n`;
+    let car = '';
+    TEXTOS.forEach(([k, et]) => { if (lleno(c[k])) car += `- ${et}: ${c[k]}\n`; });
+    if (car) { hay = true; x += `Características generales del grupo:\n${car}\n`; }
+
+    if (P.resultados.some((_, i) => lleno(ev.res && ev.res['r' + i]))) {
+      hay = true;
+      x += `1. RESULTADOS DE LA EVALUACIÓN (porcentaje sobre ${den} alumnos/as):\n| Nº alumnos/as | % | Descripción |\n`;
+      P.resultados.forEach((d, i) => { const v = num(ev.res && ev.res['r' + i]); x += `| ${v} | ${fmtPct(v, den)} | ${d} |\n`; });
+      x += '\n';
+    }
+    if (lleno(c.comparativo)) { hay = true; x += `Análisis comparativo con la sesión de evaluación inicial o anterior:\n${c.comparativo}\n\n`; }
+
+    const areas = areasDe(ev, P).filter(a => ev.notas && ev.notas[a.id] && P.niveles.some((_, j) => lleno(ev.notas[a.id]['n' + j])));
+    if (areas.length) {
+      hay = true;
+      x += `2. ANÁLISIS DE RESULTADOS POR ${P.palabraArea === 'área' ? 'ÁREAS' : 'MATERIAS'} (porcentaje sobre el alumnado evaluado en cada una; entre paréntesis, nº de alumnos/as):\n`;
+      x += `| Calificación | ${areas.map(a => a.nombre).join(' | ')} |\n`;
+      P.niveles.forEach((nv, j) => {
+        x += `| ${nv} | ` + areas.map(a => { const nd = ev.notas[a.id]; const n = P.niveles.reduce((s, _, q) => s + num(nd['n' + q]), 0); const v = num(nd['n' + j]); return `${fmtPct(v, n)} (${v})`; }).join(' | ') + ' |\n';
+      });
+      x += '\n';
+    }
+    if (t === 'primaria' && lleno(c.evolPendientes)) { hay = true; x += `Evolución del alumnado con programas de recuperación de aprendizajes no adquiridos (pendientes):\n${c.evolPendientes}\n\n`; }
+
+    const filas = (k, cab) => listaDe(ev, k).filter(it => LISTAS[k].campos.some(([f]) => lleno(it[f])));
+    const abs = filas('absentismo');
+    if (abs.length) { hay = true; x += `3. ABSENTISMO (alumnado que ha faltado asiduamente):\n| Apellidos y nombre | Nº de faltas | Causas |\n` + abs.map(i => `| ${i.a || ''} | ${i.b ?? ''} | ${i.c || ''} |`).join('\n') + '\n\n'; }
+    const fam = filas('familias');
+    if (fam.length) { hay = true; x += `4. INFORMACIÓN A TRANSMITIR A CADA ALUMNO/A Y FAMILIA (alumnado cuya familia será citada por el tutor o tutora):\n| Apellidos y nombre | Motivo |\n` + fam.map(i => `| ${i.a || ''} | ${i.b || ''} |`).join('\n') + '\n\n'; }
+    let mej = ''; MEJORAS.forEach(([k, et]) => { if (lleno(c[k])) mej += `- ${et}: ${c[k]}\n`; });
+    if (mej) { hay = true; x += `5. PROPUESTAS DE ACTUACIÓN Y MEJORA:\n${mej}\n`; }
+    const nec = filas('necesidades');
+    if (nec.length) { hay = true; x += `6. NECESIDADES DETECTADAS EN EL ALUMNADO Y PROPUESTAS ESPECÍFICAS:\n| Nombre y apellidos | Propuestas por parte del centro | Propuestas por parte de otros agentes |\n` + nec.map(i => `| ${i.a || ''} | ${i.b || ''} | ${i.c || ''} |`).join('\n') + '\n\n'; }
+    let inf = ''; INFORMES.forEach(([k, et]) => { if (lleno(c[k])) inf += `- ${et}:\n${c[k]}\n`; });
+    if (inf) { hay = true; x += `7. INFORMES DE REFUERZO, PT, AL, ATAL:\n${inf}\n`; }
+    x += 'FIN DE LA SESIÓN DE EVALUACIÓN\n\n';
+    return hay ? x : '';
+  };
+})();
+</script>
+
 <script>
 // ===== Novedades (salen una sola vez en cada dispositivo) =====
 (function(){
-  var ID='2026-12-04', K='novedades-teletrabajo', ITEMS=["🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre."]; var _ITEMS_ANT=["🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
+  var ID='2026-12-12', K='novedades-teletrabajo', ITEMS=["📊 <b>Plantilla de la sesión de evaluación</b>: en las reuniones de equipo docente ya podéis rellenar la plantilla de Infantil o de Primaria desde el ordenador o el móvil. Los porcentajes salen solos y todo pasa al acta."]; var _ITEMS_ANT=["🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre.", "🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
   function ver(){ try{ if(localStorage.getItem(K)===ID) return; }catch(e){ return; }
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:99999;padding:18px;font-family:inherit';
