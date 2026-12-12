@@ -3600,6 +3600,7 @@
                     <label>Curso / Ciclo / Equipo / Órgano Colegiado:</label>
                     <select id="selectReunion" onchange="actualizarCaracterClaustro()">
                         <option value="">-- Selecciona --</option>
+                        <option value="evaluacion">📊 Sesión de evaluación</option>
                         <optgroup label="🎨 Educación Infantil">
                             <option value="infantil-3">Infantil 3 años</option>
                             <option value="infantil-4">Infantil 4 años</option>
@@ -3628,6 +3629,21 @@
                             <option value="etcp">ETCP (Equipo Técnico de Coordinación Pedagógica)</option>
                             <option value="consejo-escolar">Consejo Escolar</option>
                         </optgroup>
+                    </select>
+                </div>
+                <div class="form-group" id="cursoEvalWrap" style="display: none;">
+                    <label>Curso de la sesión de evaluación:</label>
+                    <select id="selectCursoEval">
+                        <option value="">-- Selecciona el curso --</option>
+                        <option value="infantil-3">Infantil 3 años</option>
+                        <option value="infantil-4">Infantil 4 años</option>
+                        <option value="infantil-5">Infantil 5 años</option>
+                        <option value="primero">1º de Primaria</option>
+                        <option value="segundo">2º de Primaria</option>
+                        <option value="tercero">3º de Primaria</option>
+                        <option value="cuarto">4º de Primaria</option>
+                        <option value="quinto">5º de Primaria</option>
+                        <option value="sexto">6º de Primaria</option>
                     </select>
                 </div>
                 <div class="form-group" id="caracterClaustroWrap" style="display: none;">
@@ -4881,9 +4897,14 @@ window.ttRaiz = function () { return (window.ttUsuario && window.ttUsuario.invit
             const v = document.getElementById('selectReunion').value;
             const wrap = document.getElementById('caracterClaustroWrap');
             if (wrap) wrap.style.display = v === 'claustro' ? 'block' : 'none';
+            const wEval = document.getElementById('cursoEvalWrap');
+            if (wEval) wEval.style.display = v === 'evaluacion' ? 'block' : 'none';
         };
         window.getIdReunionSeleccionada = function() {
-            const v = document.getElementById('selectReunion').value;
+            let v = document.getElementById('selectReunion').value;
+            // «Sesión de evaluación · curso»: es la reunión del equipo docente de ese curso, con la plantilla abierta
+            window.abrirEvaluacion = v === 'evaluacion';
+            if (window.abrirEvaluacion) return document.getElementById('selectCursoEval').value;
             if (v !== 'claustro') return v;
             const r = document.querySelector('input[name="caracterClaustro"]:checked');
             return (r && r.value === 'extraordinario') ? 'claustro-extraordinario' : 'claustro';
@@ -12130,6 +12151,7 @@ ${textoActaLimpio}`;
     const areas = areasDe(ev, P);
     const mes = (window.fechaActual || '').slice(5, 7);
     const abierta = cont.querySelector('details') ? cont.querySelector('details').open
+                  : window.abrirEvaluacion ? true
                   : (['12','03','06'].includes(mes) || Object.keys(ev).length > 0);
 
     let h = `<details class="card ev-card" ${abierta ? 'open' : ''}><summary>
@@ -12299,6 +12321,10 @@ ${textoActaLimpio}`;
     const cont = document.getElementById('contenidoEvaluacion'); if (cont) cont.innerHTML = '';
     if (!tipo) return;
     pintar();
+    if (window.abrirEvaluacion) {
+      window.abrirEvaluacion = false;
+      setTimeout(() => { const d = document.querySelector('#contenidoEvaluacion details'); if (d) { d.open = true; d.scrollIntoView({behavior: 'smooth', block: 'start'}); } }, 600);
+    }
     desuscribir = window.onValue(window.ref(window.database, ruta(s, f)), snap => {
       if (clave !== k) return;
       EV = snap.exists() ? (snap.val() || {}) : {};
@@ -12364,7 +12390,7 @@ ${textoActaLimpio}`;
 <script>
 // ===== Novedades (salen una sola vez en cada dispositivo) =====
 (function(){
-  var ID='2026-12-12', K='novedades-teletrabajo', ITEMS=["📊 <b>Plantilla de la sesión de evaluación</b>: en las reuniones de equipo docente ya podéis rellenar la plantilla de Infantil o de Primaria desde el ordenador o el móvil. Los porcentajes salen solos y todo pasa al acta."]; var _ITEMS_ANT=["🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre.", "🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
+  var ID='2026-12-12b', K='novedades-teletrabajo', ITEMS=["📊 <b>Sesión de evaluación</b>: primera opción al elegir la reunión. Eliges el curso y la plantilla sale abierta, lista para rellenar."]; var _ITEMS_ANT=["📊 <b>Plantilla de la sesión de evaluación</b>: en las reuniones de equipo docente ya podéis rellenar la plantilla de Infantil o de Primaria desde el ordenador o el móvil. Los porcentajes salen solos y todo pasa al acta.", "🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre.", "🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
   function ver(){ try{ if(localStorage.getItem(K)===ID) return; }catch(e){ return; }
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:99999;padding:18px;font-family:inherit';
