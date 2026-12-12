@@ -1,4 +1,4 @@
-const CACHE_NAME = 'teletrabajo-capitulaciones-v54-b2612120956';
+const CACHE_NAME = 'teletrabajo-capitulaciones-v54-b2612121003';
 
 // Obtener la ruta base de la app
 const getBaseUrl = () => {
