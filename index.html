@@ -7155,14 +7155,35 @@ window.ttRaiz = function () { return (window.ttUsuario && window.ttUsuario.invit
                         puesto: datos.puesto || 'Externo',
                         estado: datos.estado || null,
                         externo: true,
+                        miembro: !!datos.miembro,
                         conectado: false
                     };
                 }
             });
 
+            // Consejo Escolar: familias, PAS y Ayuntamiento salen siempre en la lista.
+            // Se heredan (sin marcar) de la última sesión anterior del Consejo que los tenga;
+            // así sus nombres están solo en la base de datos y no en el código.
+            if (window.sesionActual === 'consejo-escolar' && !Object.values(guardado).some(p => p && p.miembro)) {
+                (await miembrosConsejoAnteriores()).forEach(m => {
+                    const clave = window.normalizarClaveAsistencia(m.nombre);
+                    if (window.asistenciaTemp[clave]) { window.asistenciaTemp[clave].miembro = true; return; }
+                    window.asistenciaTemp[clave] = {
+                        nombre: m.nombre, puesto: m.puesto || '', estado: null,
+                        externo: true, miembro: true, conectado: false
+                    };
+                });
+            }
+
             // Conectados que NO están en el claustro (sustitutos, familias, inspectores
             // que se hayan unido directamente): los añadimos como externos
             conectados.forEach(nombre => {
+                const miembro = buscarMiembroConsejo(nombre);
+                if (miembro) {
+                    miembro.conectado = true;
+                    if (miembro.estado === null) miembro.estado = 'asistente';
+                    return;
+                }
                 const clave = window.normalizarClaveAsistencia(nombre);
                 if (!window.asistenciaTemp[clave]) {
                     window.asistenciaTemp[clave] = {
@@ -7179,6 +7200,33 @@ window.ttRaiz = function () { return (window.ttUsuario && window.ttUsuario.invit
             document.getElementById('asistenciaBuscar').value = '';
             document.getElementById('asistenciaModal').classList.add('active');
         };
+
+        async function miembrosConsejoAnteriores() {
+            try {
+                const snap = await get(ref(database, `${window.ttRaiz()}sesiones/consejo-escolar`));
+                const sesiones = snap.exists() ? snap.val() : {};
+                const fechas = Object.keys(sesiones).filter(f => f < window.fechaActual).sort().reverse();
+                for (const f of fechas) {
+                    const m = Object.values((sesiones[f] && sesiones[f].asistencia) || {}).filter(p => p && p.miembro && p.nombre);
+                    if (m.length) return m;
+                }
+            } catch (e) { console.warn('No se pudieron leer los miembros del Consejo Escolar:', e); }
+            return [];
+        }
+
+        // Quien entra por el enlace de familias escribe su nombre a mano («Ana López»):
+        // se reconoce si todas sus palabras (al menos dos) están en el nombre de un único miembro.
+        function buscarMiembroConsejo(nombre) {
+            const palabras = t => window.normalizarClaveAsistencia(t || '').split('_').filter(Boolean);
+            const buscadas = palabras(nombre);
+            if (buscadas.length < 2) return null;
+            const hallados = Object.values(window.asistenciaTemp).filter(p => {
+                if (!p.miembro) return false;
+                const suyas = palabras(p.nombre);
+                return buscadas.every(x => suyas.includes(x));
+            });
+            return hallados.length === 1 ? hallados[0] : null;
+        }
 
         window.cerrarModalAsistencia = function() {
             document.getElementById('asistenciaModal').classList.remove('active');
@@ -7204,7 +7252,7 @@ window.ttRaiz = function () { return (window.ttUsuario && window.ttUsuario.invit
                           : '';
                 const clsSinMarcar = p.estado === null ? 'activo-sin-marcar' : '';
                 const badges = [];
-                if (p.externo) badges.push('<span class="badge-externo">EXTERNO</span>');
+                if (p.externo) badges.push(`<span class="badge-externo">${p.miembro ? 'CONSEJO' : 'EXTERNO'}</span>`);
                 if (p.conectado) badges.push('<span class="badge-conectado">EN SALA</span>');
                 const badgesHtml = badges.join('');
                 const botonQuitar = p.externo
@@ -7279,11 +7327,14 @@ window.ttRaiz = function () { return (window.ttUsuario && window.ttUsuario.invit
                 alert('Ya existe una persona con ese nombre en la lista.');
                 return;
             }
+            const miembro = window.sesionActual === 'consejo-escolar' &&
+                confirm(`¿${nombre.trim()} es miembro del Consejo Escolar?\n\nAceptar: saldrá también en los próximos Consejos.\nCancelar: solo en esta reunión.`);
             window.asistenciaTemp[clave] = {
                 nombre: nombre.trim(),
                 puesto: puesto.trim(),
                 estado: 'asistente',
                 externo: true,
+                miembro: miembro,
                 conectado: false
             };
             renderAsistenciaLista();
@@ -7308,7 +7359,8 @@ window.ttRaiz = function () { return (window.ttUsuario && window.ttUsuario.invit
                     nombre: p.nombre,
                     puesto: p.puesto || '',
                     estado: p.estado, // puede ser null = sin marcar
-                    externo: !!p.externo
+                    externo: !!p.externo,
+                    miembro: !!p.miembro
                 };
             });
 
@@ -7808,11 +7860,10 @@ window.ttRaiz = function () { return (window.ttUsuario && window.ttUsuario.invit
                 [/Pedagog[ií]a Terap[eé]utica T\.E\.A\./g, 'PT-TEA'],
                 [/Pedagog[ií]a Terap[eé]utica/g,              'PT'],
                 [/Audici[oó]n y Lenguaje/g,                   'AL'],
-                [/Lengua Extranjera[-–]?Ingl[eé]s/g,          'Inglés'],
                 [/Primaria[-–]?Biling[uü]e Ingl[eé]s/g,      'Bilingüe'],
                 [/Franc[eé]s y Pedagog[ií]a Terap[eé]utica/g, 'Francés-PT'],
                 [/Primaria \(Z\. Transf\.?Social\)/g,     'ZTS'],
-                [/Lengua Extranjera/g,                         'Inglés'],
+                [/Lengua Extranjera(?![-–]?Ingl)/g,                         'Inglés'],
                 [/Religi[oó]n Evang[eé]lica/g,                'Rel. Evang.'],
                 [/Interculturalidad/g,                         'Intercult.'],
                 [/Orientadora/g,                               'Orient.'],
@@ -10284,7 +10335,7 @@ ${textoActaLimpio}`;
             },
             {
                         "nombre": "Márquez Fernández, María Francisca",
-                        "puesto": "Personal del centro",
+                        "puesto": "Educación Infantil",
                         "idea": "mmarfer089",
                         "claustro": true
             },
@@ -12520,7 +12571,7 @@ ${textoActaLimpio}`;
 <script>
 // ===== Novedades (salen una sola vez en cada dispositivo) =====
 (function(){
-  var ID='2026-12-14a', K='novedades-teletrabajo', ITEMS=["🎨 <b>Sesión de evaluación</b>: en Primaria, Música y Plástica pasan a ser una sola materia, <b>Educación Artística</b>."]; var _ITEMS_ANT=["📊 <b>Gráficas en la sesión de evaluación</b>: los resultados generales y los de cada área se dibujan solos mientras escribes los números, y también salen en el acta.", "📊 <b>Sesión de evaluación</b>: la cohesión del grupo, la convivencia, el absentismo y las materias pendientes se eligen ahora en un desplegable, con un hueco para ampliar.", "📊 <b>Sesión de evaluación</b>: primera opción al elegir la reunión. Eliges el curso y la plantilla sale abierta, lista para rellenar.", "📊 <b>Plantilla de la sesión de evaluación</b>: en las reuniones de equipo docente ya podéis rellenar la plantilla de Infantil o de Primaria desde el ordenador o el móvil. Los porcentajes salen solos y todo pasa al acta.", "🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre.", "🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
+  var ID='2026-12-15a', K='novedades-teletrabajo', ITEMS=["👥 <b>Consejo Escolar</b>: al pasar lista ya salen también las familias, el PAS y el Ayuntamiento."]; var _ITEMS_ANT=["🎨 <b>Sesión de evaluación</b>: en Primaria, Música y Plástica pasan a ser una sola materia, <b>Educación Artística</b>.", "📊 <b>Gráficas en la sesión de evaluación</b>: los resultados generales y los de cada área se dibujan solos mientras escribes los números, y también salen en el acta.", "📊 <b>Sesión de evaluación</b>: la cohesión del grupo, la convivencia, el absentismo y las materias pendientes se eligen ahora en un desplegable, con un hueco para ampliar.", "📊 <b>Sesión de evaluación</b>: primera opción al elegir la reunión. Eliges el curso y la plantilla sale abierta, lista para rellenar.", "📊 <b>Plantilla de la sesión de evaluación</b>: en las reuniones de equipo docente ya podéis rellenar la plantilla de Infantil o de Primaria desde el ordenador o el móvil. Los porcentajes salen solos y todo pasa al acta.", "🔧 <b>Arreglado el acceso</b>: si no podías entrar, vuelve a probar con tu nombre y tu usuario IdEA, como siempre.", "🔍 <b>Buscar en actas</b>: dentro de la sesión, busca cualquier cosa en las actas de este curso y de cursos anteriores. Los coordinadores pueden importar actas antiguas en PDF o Word.", "🔷 <b>Acta con Claude o con Gemini</b>: al copiar el acta puedes elegir en qué IA pegarla.", "📋 <b>ETCP de noviembre</b>: el punto del sociograma pasa a ser «Calendario y organización del sociograma».", "↕️ <b>Ordenar el orden del día</b>: cada punto tiene ahora ⬆️ y ⬇️ para subirlo o bajarlo. Ya no hace falta borrar y volver a escribir.", "👩‍🏫 Nueva en el personal: <b>Alejandra García Jiménez</b>, tutora de 5.º (Primaria-Bilingüe), que sustituye a Yenifer Montuno Heredero hasta final de curso. Entra con su usuario IdEA.", "🔧 «Reparar accesos» explica mejor por qué falla un acceso y qué hacer para arreglarlo.", "🗓️ Equipos docentes de octubre: se quita el punto del acta competencial de la evaluación inicial (ya se hizo esa sesión). El anexo de revisión de las programaciones vuelve al Equipo de ciclo.", "⚡ La pantalla de la sesión va ahora más fluida al bajar por los puntos del orden del día.", "📎 Nuevos enlaces en la ayuda de los puntos: <b>Anexo de revisión de las programaciones</b> (en los puntos de programaciones) y <b>Plantilla de actividades complementarias y extraescolares</b> (en los puntos de actividades).", "💡 En el desarrollo de la sesión, cada punto del orden del día tiene ahora <b>«Ayuda para este punto»</b>: qué tratar, una propuesta y los enlaces al Drive (los mismos del Tablón de Avisos)."];
   function ver(){ try{ if(localStorage.getItem(K)===ID) return; }catch(e){ return; }
     var d=document.createElement('div');
     d.style.cssText='position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:99999;padding:18px;font-family:inherit';
